@@ -1,13 +1,11 @@
-
 ---
 import type { Page } from '@/types';
 import { siteConfig, getCoverAspectClasses } from '@/config';
 import { render } from 'astro:content';
-import { generatePageSEO } from '@/utils/seo';
+import { getCanonicalUrl, generatePageSEO } from '@/utils/seo';
 import { resolveCoverImage } from '@/utils/images';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import TableOfContents from '@/components/TableOfContents.astro';
-import Lightbox from '@/components/Lightbox.astro';
 import ImageWrapper from '@/components/ImageWrapper.astro';
 
 export interface Props {
@@ -16,24 +14,36 @@ export interface Props {
 
 const { page } = Astro.props;
 
-// No need for dynamic image import - ImageWrapper handles this
-
 // Render the page content
 const { Content, headings } = await render(page);
 
-// Generate SEO data
-const seoData = generatePageSEO(page, Astro.url.href);
+// Generate canonical URL
+const siteBaseUrl = siteConfig.site.replace(/\/+$/, '');
+const canonicalUrl = getCanonicalUrl(Astro.url.pathname);
 
+// Generate SEO data
+const seoData = generatePageSEO(page, canonicalUrl);
+
+// Resolve cover image
 const cover = resolveCoverImage(page.data.image, 'pages', page.id);
 
-// Generate table of contents from headings using configurable depth
+// Generate table of contents
 const maxDepth = siteConfig.tableOfContents.depth;
-const toc = headings.filter(h => h.depth >= 2 && h.depth <= maxDepth);
+const toc = headings.filter(
+  h => h.depth >= 2 && h.depth <= maxDepth
+);
 
-// Check if TOC should be shown - global setting, then hideTOC frontmatter, then showTOC frontmatter (default true for pages)
+// Check if TOC should be shown
 const hideTOC = page.data.hideTOC === true;
-const showTOC = page.data.showTOC !== undefined ? page.data.showTOC : true;
-const shouldShowTOC = siteConfig.tableOfContents.enabled && !hideTOC && showTOC && toc.length > 0;
+const showTOC = page.data.showTOC !== undefined
+  ? page.data.showTOC
+  : true;
+
+const shouldShowTOC =
+  siteConfig.tableOfContents.enabled &&
+  !hideTOC &&
+  showTOC &&
+  toc.length > 0;
 
 // Generate structured data
 const structuredData = {
@@ -41,11 +51,11 @@ const structuredData = {
   '@type': 'WebPage',
   name: page.data.title,
   description: page.data.description,
-  url: Astro.url.href,
+  url: canonicalUrl,
   isPartOf: {
     '@type': 'WebSite',
     name: siteConfig.title,
-    url: siteConfig.site
+    url: siteBaseUrl
   },
   author: {
     '@type': 'Person',
@@ -57,7 +67,10 @@ const structuredData = {
 <BaseLayout seoData={seoData}>
   <Fragment slot="head">
     <!-- Structured Data -->
-    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+    <script
+      type="application/ld+json"
+      set:html={JSON.stringify(structuredData)}
+    />
 
     <!-- Preload page image if exists -->
     {cover && !cover.url.startsWith('http') && (
@@ -71,9 +84,14 @@ const structuredData = {
   </Fragment>
 
   <div class="py-8 relative">
-    <div class="mx-auto px-4 sm:px-6 lg:px-8 relative" style={`max-width: ${siteConfig.layout.contentWidth}`}>
+    <div
+      class="mx-auto px-4 sm:px-6 lg:px-8 relative"
+      style={`max-width: ${siteConfig.layout.contentWidth}`}
+    >
       <!-- Page content -->
-      <article class={`bg-white dark:bg-primary-900 rounded-lg border border-primary-200 dark:border-primary-700 shadow-xs ${cover ? 'overflow-hidden' : ''}`}>
+      <article
+        class={`bg-white dark:bg-primary-900 rounded-lg border border-primary-200 dark:border-primary-700 shadow-xs ${cover ? 'overflow-hidden' : ''}`}
+      >
         {cover && (
           <div class={getCoverAspectClasses("rounded-t-lg bg-primary-100 dark:bg-primary-800")}>
             <ImageWrapper
@@ -107,7 +125,7 @@ const structuredData = {
         </div>
       </article>
 
-      <!-- Desktop TOC - floats to the right of the content container -->
+      <!-- Desktop TOC -->
       {shouldShowTOC && (
         <div class="hidden xl:block absolute top-0 left-full ml-1 w-[280px] h-full">
           <div class="sticky top-24 pb-6" id="toc">
@@ -126,31 +144,35 @@ const structuredData = {
       document.addEventListener('DOMContentLoaded', () => {
         function initializeLightbox() {
           const images = document.querySelectorAll('img');
+
           images.forEach((img, index) => {
-            // Skip images that are already clickable (like in galleries)
+            // Skip images that are already clickable
             if (img.closest('a') || img.closest('.image-grid')) {
               return;
             }
 
-            // Make image clickable
             img.style.cursor = 'pointer';
+
             img.addEventListener('click', () => {
-              // Dispatch custom event to open lightbox
-              window.dispatchEvent(new CustomEvent('openLightbox', {
-                detail: { index }
-              }));
+              window.dispatchEvent(
+                new CustomEvent('openLightbox', {
+                  detail: { index }
+                })
+              );
             });
           });
         }
 
-        // Initialize lightbox after a short delay to ensure images are loaded
         setTimeout(initializeLightbox, 200);
       });
-      // Remove duplicate H1 from page content (since we render it in header)
-      document.addEventListener('DOMContentLoaded', function() {
+
+      // Remove duplicate H1 from page content
+      document.addEventListener('DOMContentLoaded', () => {
         const pageContent = document.getElementById('page-content');
+
         if (pageContent) {
           const firstH1 = pageContent.querySelector('h1');
+
           if (firstH1) {
             firstH1.remove();
           }
@@ -158,75 +180,94 @@ const structuredData = {
       });
 
       // Process content after DOM loads
-      document.addEventListener('DOMContentLoaded', function() {
-        // Initialize image grid layouts (fallback for browsers without :has() support)
+      document.addEventListener('DOMContentLoaded', () => {
+        // Initialize image grid layouts
         function initializeImageGrids() {
-          // Check if browser supports :has() selector
           const supportsHas = CSS.supports('selector(:has(img))');
 
           if (supportsHas) {
-            // Browser supports :has(), CSS will handle it automatically
             return;
           }
 
-          // Fallback for browsers without :has() support
           const paragraphs = document.querySelectorAll('.prose p');
 
           paragraphs.forEach(p => {
             const images = p.querySelectorAll('img, picture');
-            const textNodes = Array.from(p.childNodes).filter((node) => {
-              return node.nodeType === Node.TEXT_NODE && (node.textContent || '').trim() !== '';
-            });
-            const otherElements = Array.from(p.childNodes).filter((node) => {
-              return node.nodeType === Node.ELEMENT_NODE && !['IMG', 'PICTURE', 'BR'].includes(((node as Element).tagName || ''));
+
+            const textNodes = Array.from(p.childNodes).filter(node => {
+              return (
+                node.nodeType === Node.TEXT_NODE &&
+                (node.textContent || '').trim() !== ''
+              );
             });
 
-            // Only process if paragraph contains 2+ images and no other meaningful content
-            if (images.length >= 2 && textNodes.length === 0 && otherElements.length === 0) {
-              // Remove any existing image-grid classes first
-              p.classList.remove('image-grid', 'image-grid-2', 'image-grid-3', 'image-grid-4', 'image-grid-5', 'image-grid-6');
+            const otherElements = Array.from(p.childNodes).filter(node => {
+              return (
+                node.nodeType === Node.ELEMENT_NODE &&
+                !['IMG', 'PICTURE', 'BR'].includes(
+                  ((node as Element).tagName || '')
+                )
+              );
+            });
 
-              // Add the appropriate grid class
+            if (
+              images.length >= 2 &&
+              textNodes.length === 0 &&
+              otherElements.length === 0
+            ) {
+              p.classList.remove(
+                'image-grid',
+                'image-grid-2',
+                'image-grid-3',
+                'image-grid-4',
+                'image-grid-5',
+                'image-grid-6'
+              );
+
               const gridClass = `image-grid-${Math.min(images.length, 6)}`;
               p.classList.add('image-grid', gridClass);
             }
           });
         }
 
-        // Initialize image grids
         initializeImageGrids();
 
-        // Process all external links in content to open in new tabs (including reference links)
+        // Process external links
         const allLinks = document.querySelectorAll('.prose a[href]');
+
         allLinks.forEach(link => {
           const href = link.getAttribute('href');
-          if (href && (href.startsWith('http://') || href.startsWith('https://'))) {
-            // Skip if already has target attribute (e.g., manually set)
+
+          if (
+            href &&
+            (href.startsWith('http://') || href.startsWith('https://'))
+          ) {
             if (!link.hasAttribute('target')) {
               link.setAttribute('target', '_blank');
+              link.setAttribute('rel', 'noopener noreferrer');
             }
           }
         });
 
-        // Wrap tables in responsive containers for better mobile experience
+        // Wrap tables in responsive containers
         const tables = document.querySelectorAll('.prose table');
-        tables.forEach((table) => {
-          if (table.parentElement && !table.parentElement.classList.contains('table-wrapper')) {
+
+        tables.forEach(table => {
+          if (
+            table.parentElement &&
+            !table.parentElement.classList.contains('table-wrapper')
+          ) {
             const wrapper = document.createElement('div');
             wrapper.className = 'table-wrapper';
-            // Let CSS handle the styling instead of inline styles
 
             if (table.parentNode) {
-              (table.parentNode as Node & ParentNode).insertBefore(wrapper, table);
+              table.parentNode.insertBefore(wrapper, table);
             }
-            wrapper.appendChild(table);
 
-            // Reset table margin since wrapper handles it
-            (table as unknown as HTMLElement).style.margin = '0';
+            wrapper.appendChild(table);
+            (table as HTMLElement).style.margin = '0';
           }
         });
-
-
       });
     </script>
   </Fragment>

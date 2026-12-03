@@ -28,14 +28,30 @@ import swup from '@swup/astro';
 import refreshContentOnChange from './src/integrations/refresh-content-on-change.ts';
 import { fileURLToPath } from 'node:url';
 
-// GitHub Pages deployment
+// Deployment platform configuration
 const DEPLOYMENT_PLATFORM = 'github-pages';
+
+// GitHub Pages repository name
+const GITHUB_PAGES_BASE = '/astro-modular/';
+
+// Allow overriding the base path through an environment variable.
+// GitHub Actions automatically uses the GitHub Pages base.
+// Local development defaults to the root.
+const RAW_BASE =
+  process.env.ASTRO_BASE ??
+  (process.env.GITHUB_ACTIONS === 'true'
+    ? GITHUB_PAGES_BASE
+    : '/');
+
+const BASE_PATH = RAW_BASE.endsWith('/')
+  ? RAW_BASE
+  : `${RAW_BASE}/`;
 
 export default defineConfig({
 
-  // GitHub Pages: repository project site
+  // Site URL and deployment base path
   site: siteConfig.site,
-  base: '/astro-modular',
+  base: BASE_PATH,
 
   // Astro Modular deployment metadata
   deployment: {
@@ -87,7 +103,7 @@ export default defineConfig({
   devToolbar: {
     enabled: true
   },
-  redirects: (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'build') ? {
+  redirects: (true) ? {
   '/about-me': '/about',
   '/about-us': '/about',
   '/contact-me': '/contact',
@@ -148,7 +164,7 @@ image: {
       remarkInternalLinks,
       remarkInlineTags,
       remarkObsidianComments, // Remove Obsidian comments (%%...%%) early in processing
-      remarkFolderImages,
+      [remarkFolderImages, { base: BASE_PATH }],
       remarkObsidianEmbeds,
       // Bases directive (table-only v1)
       remarkBases,

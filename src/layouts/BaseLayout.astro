@@ -44,6 +44,26 @@ export interface Props {
 
 const { seoData, bodyClass = '' } = Astro.props;
 
+// Base URL Astro, par exemple "/" ou "/blog/"
+const baseUrl = import.meta.env.BASE_URL;
+
+const normalizedBaseUrl = baseUrl.endsWith('/')
+  ? baseUrl
+  : `${baseUrl}/`;
+
+// Construit un chemin interne compatible avec BASE_URL
+const getSitePath = (path: string): string => {
+  const cleanPath = path.replace(/^\/+/, '');
+  return `${normalizedBaseUrl}${cleanPath}`;
+};
+
+// Construit une URL absolue pour le SEO et les ressources
+const siteUrl = siteConfig.site.replace(/\/+$/, '');
+
+const getSiteUrl = (path: string): string => {
+  return new URL(getSitePath(path).replace(/^\/+/, ''), `${siteUrl}/`).href;
+};
+
 // Determine scrollbar class based on configuration
 const scrollbarClass = siteConfig.hideScrollBar ? '' : 'show-scrollbars';
 
@@ -76,7 +96,20 @@ for (const [path, mod] of Object.entries(customThemeModules)) {
 ---
 
 <!DOCTYPE html>
-<html lang={siteConfig.language} class={`scrollbar-hide ${scrollbarClass}`} data-theme-config={siteConfig.theme} data-custom-theme-file={siteConfig.customThemeFile} data-custom-themes={JSON.stringify(customThemes)} data-available-themes={JSON.stringify(siteConfig.availableThemes)} data-command-palette-enabled={siteConfig.commandPalette.enabled} data-command-palette-change-theme={siteConfig.commandPalette.quickActions.changeTheme} data-feature-button={siteConfig.featureButton} data-favicon-theme-adaptive={siteConfig.faviconThemeAdaptive}>
+<html
+  lang={siteConfig.language}
+  class={`scrollbar-hide ${scrollbarClass}`}
+  data-base-url={normalizedBaseUrl}
+  data-site-url={siteUrl}
+  data-theme-config={siteConfig.theme}
+  data-custom-theme-file={siteConfig.customThemeFile}
+  data-custom-themes={JSON.stringify(customThemes)}
+  data-available-themes={JSON.stringify(siteConfig.availableThemes)}
+  data-command-palette-enabled={siteConfig.commandPalette.enabled}
+  data-command-palette-change-theme={siteConfig.commandPalette.quickActions.changeTheme}
+  data-feature-button={siteConfig.featureButton}
+  data-favicon-theme-adaptive={siteConfig.faviconThemeAdaptive}
+>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -107,7 +140,7 @@ for (const [path, mod] of Object.entries(customThemeModules)) {
     </>
   ) : (
     <>
-      <meta property="og:image" content="/open-graph.png">
+      <meta property="og:image" content={getSiteUrl('open-graph.png')}>
       <meta property="og:image:alt" content={siteConfig.defaultOgImageAlt}>
       {/* Assuming default image dimensions, adjust if known */}
       <meta property="og:image:width" content="1200">
@@ -126,7 +159,7 @@ for (const [path, mod] of Object.entries(customThemeModules)) {
     </>
   ) : (
     <>
-      <meta name="twitter:image" content="/open-graph.png">
+      <meta name="twitter:image" content={getSiteUrl('open-graph.png')}>
       <meta name="twitter:image:alt" content={siteConfig.defaultOgImageAlt}>
     </>
   )}
@@ -147,7 +180,7 @@ for (const [path, mod] of Object.entries(customThemeModules)) {
   )}
 
   <!-- Default favicon (will be updated by JavaScript) -->
-  <link rel="icon" href="/favicon.png" />
+  <link rel="icon" href={getSiteUrl('favicon.png')} />
 
   <!-- Command Palette Config for Client Script -->
   <meta name="command-palette-shortcut" content={siteConfig.commandPalette.shortcut || ''}>
@@ -196,6 +229,10 @@ for (const [path, mod] of Object.entries(customThemeModules)) {
       theme: document.documentElement.getAttribute('data-theme-config') || 'oxygen',
       customThemeFile: document.documentElement.getAttribute('data-custom-theme-file') || 'custom',
       availableThemes: JSON.parse(document.documentElement.getAttribute('data-available-themes') || '"default"'),
+
+      baseUrl: document.documentElement.getAttribute('data-base-url') || '/',
+      siteUrl: document.documentElement.getAttribute('data-site-url') || '',
+
       commandPalette: {
         enabled: document.documentElement.getAttribute('data-command-palette-enabled') === 'true',
         quickActions: {
@@ -408,43 +445,35 @@ for (const [path, mod] of Object.entries(customThemeModules)) {
     // Initialize immediately after config is set
     initTheme().catch(console.error);
 
+    function getSiteAssetUrl(path) {
+      const baseUrl = window.siteConfig?.baseUrl || '/';
+      const siteUrl = window.siteConfig?.siteUrl || window.location.origin;
+
+      const normalizedBase = baseUrl.endsWith('/')
+        ? baseUrl
+        : `${baseUrl}/`;
+
+      const cleanPath = path.replace(/^\/+/, '');
+
+      return new URL(
+        `${normalizedBase}${cleanPath}`,
+        `${siteUrl.replace(/\/+$/, '')}/`
+      ).href;
+    }
+
     // Set favicon based on system theme
     function setFavicon() {
-      const faviconThemeAdaptive = window.siteConfig?.faviconThemeAdaptive ?? true;
-      
-      let faviconUrl;
-      
-      if (faviconThemeAdaptive) {
-        // Use theme-based favicons based on browser preference
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
-        if (prefersDark) {
-          faviconUrl = '/favicon-dark.png';
-        } else if (prefersLight) {
-          faviconUrl = '/favicon-light.png';
-        } else {
-          faviconUrl = '/favicon.png';
-        }
-      } else {
-        // Always use static favicon
-        faviconUrl = '/favicon.png';
+      const faviconUrl = isDark
+        ? getSiteAssetUrl('favicon-dark.png')
+        : getSiteAssetUrl('favicon-light.png');
+
+      const faviconLink = document.querySelector('link[rel="icon"]');
+
+      if (faviconLink) {
+        faviconLink.href = `${faviconUrl}?v=${Date.now()}`;
       }
-
-      // Remove ALL existing favicon links
-      const existingFavicons = document.querySelectorAll('link[rel="icon"]');
-      existingFavicons.forEach(link => link.remove());
-
-      // Create new favicon link
-      const faviconLink = document.createElement('link');
-      faviconLink.rel = 'icon';
-      faviconLink.type = 'image/png';
-      faviconLink.href = `${faviconUrl}?v=${Date.now()}`;
-      document.head.appendChild(faviconLink);
-
-      // Force favicon refresh by updating page title
-      const originalTitle = document.title;
-      document.title = originalTitle;
     }
 
     // Set favicon on page load
@@ -1138,28 +1167,17 @@ for (const [path, mod] of Object.entries(customThemeModules)) {
 
     // Simple favicon function - follows system theme only
     function setFavicon() {
-      const faviconThemeAdaptive = window.siteConfig?.faviconThemeAdaptive ?? true;
-      
-      let faviconUrl;
-      
-      if (faviconThemeAdaptive) {
-        // Use theme-based favicons based on browser preference
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        faviconUrl = prefersDark ? '/favicon-dark.png' : '/favicon-light.png';
-      } else {
-        // Always use static favicon
-        faviconUrl = '/favicon.png';
+      const isDark = document.documentElement.classList.contains('dark');
+
+      const faviconUrl = isDark
+        ? getSiteAssetUrl('favicon-dark.png')
+        : getSiteAssetUrl('favicon-light.png');
+
+      const faviconLink = document.querySelector('link[rel="icon"]');
+
+      if (faviconLink) {
+        faviconLink.href = faviconUrl;
       }
-
-      // Remove existing favicon
-      const existingFavicon = document.querySelector('link[rel="icon"]');
-      if (existingFavicon) existingFavicon.remove();
-
-      // Add new favicon
-      const faviconLink = document.createElement('link');
-      faviconLink.rel = 'icon';
-      faviconLink.href = faviconUrl;
-      document.head.appendChild(faviconLink);
     }
 
     // Set favicon on load
@@ -1993,6 +2011,10 @@ for (const [path, mod] of Object.entries(customThemeModules)) {
           // Initialize doc category filtering after page transition
           if (window.initializeDocCategoryFiltering) {
             window.initializeDocCategoryFiltering();
+          }
+          // Initialize docs sidebar after page transition
+          if (window.initializeDocsSidebar) {
+            window.initializeDocsSidebar();
           }
           // Initialize project category filtering after page transition
           if (window.initializeProjectCategoryFiltering) {

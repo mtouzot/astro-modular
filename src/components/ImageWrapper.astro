@@ -1,5 +1,7 @@
 ---
 import path from "node:path";
+import { siteConfig } from '@/config';
+import { siteUrl } from '@/utils/siteUrl';
 import { Image } from "astro:assets";
 import { devConfig, isDev } from "@/config/dev";
 
@@ -61,13 +63,15 @@ const isSyncedFolder = basePath && basePath.includes('/') && (
   basePath === '/pages/attachments/' ||
   basePath === '/special/attachments/'
 );
-const isLocal = !(
-  cleanSrc.startsWith("/") ||
-  cleanSrc.startsWith("http") ||
-  cleanSrc.startsWith("https") ||
-  cleanSrc.startsWith("data:")
-) || isSyncedFolder; // Treat synced folders as local for Astro Image optimization
-const isPublic = cleanSrc.startsWith("/") && !isSyncedFolder;
+// Public synced images must be served through their BASE_URL-aware URL.
+// They must not be passed to Astro's Image optimizer.
+const isLocal =
+  !isSyncedFolder &&
+  !cleanSrc.startsWith("/") &&
+  !cleanSrc.startsWith("http") &&
+  !cleanSrc.startsWith("data:");
+const isPublic =
+  isSyncedFolder || cleanSrc.startsWith("/");
 
 // Dynamic import for local images
 let img: any = null;
@@ -162,7 +166,7 @@ const imageStyle = `object-position: ${position}`;
     />
   ) : isPublic ? (
     <img 
-      src={isSyncedFolder ? `${basePath}${cleanSrc}` : cleanSrc} 
+      src={siteUrl(isSyncedFolder ? `${basePath}${cleanSrc}` : cleanSrc)} 
       alt={alt} 
       class={imageClass} 
       style={imageStyle}

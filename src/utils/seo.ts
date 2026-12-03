@@ -13,6 +13,26 @@ import {
   optimizeContentImagePath,
 } from "./images";
 
+export function getCanonicalUrl(pathname: string): string {
+  const site = siteConfig.site;
+
+  if (!site) {
+    throw new Error('siteConfig.site est manquant.');
+  }
+
+  let baseUrl: URL;
+
+  try {
+    baseUrl = new URL(site);
+  } catch {
+    throw new Error(
+      `URL invalide dans siteConfig.site : "${site}". Utilise une URL complète avec https:// ou http://.`
+    );
+  }
+
+  return new URL(pathname, baseUrl).href;
+}
+
 // Helper function to get default OG image
 function getDefaultOGImage(): OpenGraphImage {
   return {

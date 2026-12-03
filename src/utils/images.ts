@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ImageInfo, OpenGraphImage } from "@/types";
 import { siteConfig } from "@/config";
+import { siteUrl } from "@/utils/siteUrl";
 
 // Process images for responsive layouts
 export function processImageLayout(images: ImageInfo[]): {
@@ -257,7 +258,11 @@ export function resolveCoverImage(
   }
 
   const slash = url.lastIndexOf("/");
-  return { url, basePath: url.slice(0, slash + 1), src: url.slice(slash + 1) };
+  return {
+    url: siteUrl(url),
+    basePath: url.slice(0, slash + 1),
+    src: url.slice(slash + 1),
+  };
 }
 
 // Optimize image path specifically for posts
@@ -417,4 +422,17 @@ export function canOptimizeImageFormat(imagePath: string): boolean {
   const extension = imagePath.toLowerCase().match(/\.([^.]+)$/)?.[1];
   // SVG and WebP don't need optimization, ICO is usually small
   return !["svg", "webp", "ico"].includes(extension || "");
+}
+
+function withBasePath(url: string): string {
+  // Ne pas modifier les URLs externes
+  if (/^(https?:)?\/\//i.test(url)) {
+    return url;
+  }
+
+  const base = import.meta.env.BASE_URL;
+  const cleanPath = url.replace(/^\/+/, "");
+  const cleanBase = base.replace(/^\/+|\/+$/g, "");
+
+  return cleanBase ? `/${cleanBase}/${cleanPath}` : `/${cleanPath}`;
 }

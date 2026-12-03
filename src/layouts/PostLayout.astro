@@ -1,7 +1,7 @@
 ---
 import type { Post, Heading } from '@/types';
 import { siteConfig, getCoverAspectClasses } from '@/config';
-import { generatePostSEO } from '@/utils/seo';
+import { getCanonicalUrl, generatePostSEO } from '@/utils/seo';
 import { resolveCoverImage } from '@/utils/images';
 import { processWikilinksInHTML } from '@/utils/internallinks';
 import { getCollection } from 'astro:content';
@@ -27,35 +27,45 @@ const { post } = Astro.props;
 // Check if we're in development mode
 const isDev = import.meta.env.DEV;
 
+// Generate canonical URL
+const canonicalUrl = getCanonicalUrl(Astro.url.pathname);
+
 // Generate SEO data
-const seoData = generatePostSEO(post, import.meta.env.SITE || '');
+const seoData = generatePostSEO(post, canonicalUrl);
 
 const cover = resolveCoverImage(post.data.image, 'posts', post.id);
 
+// Base site URL from configuration
+const siteBaseUrl = siteConfig.site.endsWith('/')
+  ? siteConfig.site
+  : `${siteConfig.site}/`;
+
+// Posts URL base path (includes Astro base path)
+const postsBasePath = new URL('posts/', siteBaseUrl).pathname;
 
 // Generate structured data for the post
 const structuredData = {
-  "@context": "https://schema.schema.org",
-  "@type": "BlogPosting",
-  "headline": post.data.title,
-  "description": post.data.description,
-  "author": {
-    "@type": "Person",
-    "name": siteConfig.author
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  headline: post.data.title,
+  description: post.data.description,
+  author: {
+    '@type': 'Person',
+    name: siteConfig.author
   },
-  "publisher": {
-    "@type": "Organization",
-    "name": siteConfig.title,
-    "logo": {
-      "@type": "ImageObject",
-      "url": siteConfig.site + "/favicon.ico"
+  publisher: {
+    '@type': 'Organization',
+    name: siteConfig.title,
+    logo: {
+      '@type': 'ImageObject',
+      url: new URL('favicon.ico', siteBaseUrl).href
     }
   },
-  "datePublished": post.data.date.toISOString(),
-  "dateModified": post.data.date.toISOString(),
-  "mainEntityOfPage": {
-    "@type": "WebPage",
-    "@id": Astro.url.href
+  datePublished: post.data.date.toISOString(),
+  dateModified: post.data.date.toISOString(),
+  mainEntityOfPage: {
+    '@type': 'WebPage',
+    '@id': canonicalUrl
   }
 };
 
@@ -74,6 +84,15 @@ const toc = shouldShowTOC ? await generateTOC(headings) : [];
 
 // Get adjacent posts for navigation
 const { prev: prevPost, next: nextPost } = getAdjacentPosts(visiblePosts, post.id);
+
+// Generate adjacent post URLs
+const prevPostUrl = prevPost
+  ? new URL(`posts/${prevPost.id}`, siteBaseUrl).pathname
+  : undefined;
+
+const nextPostUrl = nextPost
+  ? new URL(`posts/${nextPost.id}`, siteBaseUrl).pathname
+  : undefined;
 
 // Check if current post has connections for LocalGraph
 let hasLocalGraphConnections = false;
@@ -195,7 +214,7 @@ if (siteConfig.postOptions.graphView.enabled && siteConfig.postOptions.graphView
             <div class="flex flex-wrap gap-2 mb-8">
               {post.data.tags.map(tag => (
                 <a
-                  href={`/posts/tag/${encodeURIComponent(tag)}`}
+                  href={new URL(`posts/tag/${encodeURIComponent(tag)}`, siteBaseUrl).pathname}
                   class="text-xs text-primary-600 dark:text-primary-300 bg-primary-100 dark:bg-primary-800 px-2.5 py-1 rounded-full border border-primary-200 dark:border-primary-700 transition-colors hover:bg-highlight-100 dark:hover:bg-highlight-800"
                 >
                   {tag}
@@ -221,7 +240,7 @@ if (siteConfig.postOptions.graphView.enabled && siteConfig.postOptions.graphView
               {prevPost && (
                 <div class="text-left">
                   <a
-                    href={`/posts/${prevPost.id}`}
+                    href={prevPostUrl}
                     class="group block p-4 rounded-lg border border-primary-200 dark:border-primary-700 hover:border-highlight-300 dark:hover:border-highlight-600 transition-all duration-200 hover:shadow-md"
                   >
                     <h3 class="font-semibold text-primary-900 dark:text-primary-50 group-hover:text-highlight-600 dark:group-hover:text-highlight-400 transition-colors">
@@ -237,7 +256,7 @@ if (siteConfig.postOptions.graphView.enabled && siteConfig.postOptions.graphView
               {nextPost && (
                 <div class={`text-right ${!prevPost ? 'md:col-start-2' : ''}`}>
                   <a
-                    href={`/posts/${nextPost.id}`}
+                    href={nextPostUrl}
                     class="group block p-4 rounded-lg border border-primary-200 dark:border-primary-700 hover:border-highlight-300 dark:hover:border-highlight-600 transition-all duration-200 hover:shadow-md"
                   >
                     <h3 class="font-semibold text-primary-900 dark:text-primary-50 group-hover:text-highlight-600 dark:group-hover:text-highlight-400 transition-colors">
@@ -259,7 +278,7 @@ if (siteConfig.postOptions.graphView.enabled && siteConfig.postOptions.graphView
             <GiscusComments
               postTitle={post.data.title}
               postSlug={post.id}
-              postUrl={Astro.url.href}
+              postUrl={canonicalUrl}
             />
           </div>
         )}
@@ -287,7 +306,7 @@ if (siteConfig.postOptions.graphView.enabled && siteConfig.postOptions.graphView
   </div>
 
   <Fragment slot="scripts">
-    <script define:vars={{ posts: visiblePosts, commentsEnabled: siteConfig.postOptions.comments.enabled, postTitle: post.data.title, postSlug: post.id }}>
+    <script define:vars={{ posts: visiblePosts, commentsEnabled: siteConfig.postOptions.comments.enabled, postTitle: post.data.title, postSlug: post.id, postsBasePath }}>
 
       // Process wikilinks - unified logic for all wikilink types
       function initializeWikilinks() {
@@ -335,9 +354,9 @@ if (siteConfig.postOptions.graphView.enabled && siteConfig.postOptions.graphView
             const anchor = anchorMatch ? anchorMatch[1] : null;
             
             if (anchor) {
-              link.href = `/posts/${post.id}#${anchor}`;
+              link.href = `${postsBasePath}${post.id}#${anchor}`;
             } else {
-              link.href = `/posts/${post.id}`;
+              link.href = `${postsBasePath}${post.id}`;
             }
 
             // Simple logic:

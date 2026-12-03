@@ -2,7 +2,8 @@
 import type { CollectionEntry } from 'astro:content';
 import type { Heading } from '@/types';
 import { siteConfig, getCoverAspectClasses } from '@/config';
-import { generateProjectSEO } from '@/utils/seo';
+import { siteUrl } from '@/utils/siteUrl';
+import { getCanonicalUrl, generateProjectSEO } from '@/utils/seo';
 import { resolveCoverImage } from '@/utils/images';
 import { processWikilinksInHTML } from '@/utils/internallinks';
 import { getCollection } from 'astro:content';
@@ -46,37 +47,45 @@ const getRepositoryIcon = (repositoryUrl: string) => {
 // Check if we're in development mode
 const isDev = import.meta.env.DEV;
 
-// Generate SEO data
-const seoData = generateProjectSEO(project, import.meta.env.SITE || '');
+// Generate canonical URL and SEO data
+const siteBaseUrl = siteConfig.site.replace(/\/+$/, '');
+
+const canonicalUrl = getCanonicalUrl(Astro.url.pathname);
+const seoData = generateProjectSEO(project, canonicalUrl);
 
 const cover = resolveCoverImage(project.data.image, 'projects', project.id);
 
+const postsBasePath = new URL('posts/', siteBaseUrl).pathname;
+
 // Generate structured data for the project
 const structuredData = {
-  "@context": "https://schema.schema.org",
-  "@type": "CreativeWork",
-  "name": project.data.title,
-  "description": project.data.description,
-  "author": {
-    "@type": "Person",
-    "name": siteConfig.author
+  '@context': 'https://schema.org',
+  '@type': 'CreativeWork',
+  name: project.data.title,
+  description: project.data.description,
+  author: {
+    '@type': 'Person',
+    name: siteConfig.author
   },
-  "publisher": {
-    "@type": "Organization",
-    "name": siteConfig.title,
-    "logo": {
-      "@type": "ImageObject",
-      "url": siteConfig.site + "/favicon.ico"
+  publisher: {
+    '@type': 'Organization',
+    name: siteConfig.title,
+    logo: {
+      '@type': 'ImageObject',
+      url: new URL('favicon.ico', siteBaseUrl).href
     }
   },
-  "dateCreated": project.data.date.toISOString(),
-  "dateModified": project.data.date.toISOString(),
-  "mainEntityOfPage": {
-    "@type": "WebPage",
-    "@id": Astro.url.href
+  dateCreated: project.data.date.toISOString(),
+  dateModified: project.data.date.toISOString(),
+  mainEntityOfPage: {
+    '@type': 'WebPage',
+    '@id': canonicalUrl
   },
-  "url": (project.data.projectUrl || project.data.demoUrl || project.data.demoURL) || Astro.url.href,
-  "codeRepository": project.data.repositoryUrl
+  url: project.data.projectUrl
+    || project.data.demoUrl
+    || project.data.demoURL
+    || canonicalUrl,
+  codeRepository: project.data.repositoryUrl
 };
 
 // Get all posts for wikilink resolution
@@ -98,6 +107,14 @@ const toc = shouldShowTOC ? await generateTOC(headings) : [];
 
 // Get adjacent projects for navigation
 const { prev: prevProject, next: nextProject } = getAdjacentPosts(visibleProjectsForCategories as any, project.id);
+
+const prevProjectUrl = prevProject
+  ? new URL(`projects/${prevProject.id}`, siteBaseUrl).pathname
+  : undefined;
+
+const nextProjectUrl = nextProject
+  ? new URL(`projects/${nextProject.id}`, siteBaseUrl).pathname
+  : undefined;
 ---
 
 <BaseLayout seoData={seoData}>
@@ -245,7 +262,7 @@ const { prev: prevProject, next: nextProject } = getAdjacentPosts(visibleProject
                 {prevProject && (
                   <div class="text-left">
                     <a
-                      href={`/projects/${prevProject.id}`}
+                      href={prevProjectUrl}
                       class="group block p-4 rounded-lg border border-primary-200 dark:border-primary-700 hover:border-highlight-300 dark:hover:border-highlight-600 transition-all duration-200 hover:shadow-md"
                     >
                       <h3 class="font-semibold text-primary-900 dark:text-primary-50 group-hover:text-highlight-600 dark:group-hover:text-highlight-400 transition-colors">
@@ -261,7 +278,7 @@ const { prev: prevProject, next: nextProject } = getAdjacentPosts(visibleProject
                 {nextProject && (
                   <div class={`text-right ${!prevProject ? 'md:col-start-2' : ''}`}>
                     <a
-                      href={`/projects/${nextProject.id}`}
+                      href={nextProjectUrl}
                       class="group block p-4 rounded-lg border border-primary-200 dark:border-primary-700 hover:border-highlight-300 dark:hover:border-highlight-600 transition-all duration-200 hover:shadow-md"
                     >
                       <h3 class="font-semibold text-primary-900 dark:text-primary-50 group-hover:text-highlight-600 dark:group-hover:text-highlight-400 transition-colors">
@@ -283,7 +300,7 @@ const { prev: prevProject, next: nextProject } = getAdjacentPosts(visibleProject
               <GiscusComments
                 postTitle={project.data.title}
                 postSlug={project.id}
-                postUrl={Astro.url.href}
+                postUrl={canonicalUrl}
               />
             </div>
           )}
@@ -302,7 +319,7 @@ const { prev: prevProject, next: nextProject } = getAdjacentPosts(visibleProject
   </div>
 
   <Fragment slot="scripts">
-    <script define:vars={{ posts: visiblePosts, commentsEnabled: siteConfig.postOptions.comments.enabled, postTitle: project.data.title, postSlug: project.id }}>
+    <script define:vars={{ posts: visiblePosts, commentsEnabled: siteConfig.postOptions.comments.enabled, postTitle: project.data.title, postSlug: project.id, postsBasePath }}>
       // Remove duplicate H1 from project content (since we render it in header)
       document.addEventListener('DOMContentLoaded', function() {
         const projectContent = document.getElementById('project-content');
@@ -409,7 +426,7 @@ const { prev: prevProject, next: nextProject } = getAdjacentPosts(visibleProject
 
           if (post) {
             // Update href
-            link.href = `/posts/${post.id}`;
+            link.href = `${postsBasePath}${post.id}`;
 
             // Simple logic:
             // - If displayOverride exists and is not null, it's a wikilink with custom text [[link|display]] - use it

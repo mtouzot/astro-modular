@@ -4,6 +4,7 @@ import { formatDate, processMarkdown, isValidDate } from '../utils/markdown';
 import { siteConfig, getPostCardAspectRatio } from '../config';
 import { normalizeStatus, getStatusDisplayText, hasStatusStyling, getStatusClasses } from '../utils/status';
 import { resolveCoverImage } from '../utils/images';
+import { siteUrl } from '@/utils/siteUrl';
 import ImageWrapper from './ImageWrapper.astro';
 import Icon from './Icon.astro';
 
@@ -41,7 +42,7 @@ const shouldShowCoverImage = true;
 ---
 
 <div class="group relative bg-white dark:bg-primary-800 rounded-xl border border-primary-200 dark:border-primary-700 overflow-hidden hover:shadow-xl transition-all duration-300 aspect-[4/3]" data-project-categories={categories.join(',')}>
-  <a href={`/projects/${project.id}`} class="block h-full hover:opacity-100" aria-label={`View project: ${title}`}>
+  <a href={siteUrl(`/projects/${project.id}`)} class="block h-full hover:opacity-100" aria-label={`View project: ${title}`}>
     <!-- Background Image or Fallback -->
     {cover && shouldShowCoverImage && (
       <div class="absolute inset-0">

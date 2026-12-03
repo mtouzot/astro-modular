@@ -2,7 +2,7 @@
 import { getCollection, getEntry, render, type CollectionEntry } from 'astro:content';
 import { isValidDate } from '@/utils/markdown';
 import { siteConfig } from '@/config';
-import { generateHomeSEO } from '@/utils/seo';
+import { getCanonicalUrl, generateHomeSEO } from '@/utils/seo';
 import { shouldShowPost, shouldShowContent, sortPostsByDate, processPost } from '@/utils/markdown';
 import { hasProjectCategories } from '@/utils/categories';
 import BaseLayout from '@/layouts/BaseLayout.astro';
@@ -137,7 +137,14 @@ const useSpecialTreatment = contentTypesCount === 1;
 const onlyBlurbContent = contentTypesCount === 0 && siteConfig.homeOptions.blurb.placement !== 'none' && HomeBlurbContent;
 
 // Generate SEO data for homepage
-const seoData = generateHomeSEO(Astro.url.href);
+const siteBaseUrl = siteConfig.site.replace(/\/+$/, '');
+const canonicalUrl = getCanonicalUrl(Astro.url.pathname);
+const seoData = generateHomeSEO(canonicalUrl);
+
+const postsUrl = new URL('posts', siteBaseUrl).pathname;
+const projectsUrl = new URL('projects', siteBaseUrl).pathname;
+const docsUrl = new URL('docs', siteBaseUrl).pathname;
+
 if (siteConfig.homepageTitle) seoData.title = siteConfig.homepageTitle;
 
 // Structured data for the website
@@ -146,7 +153,7 @@ const structuredData = {
   '@type': 'Blog',
   name: siteConfig.title,
   description: siteConfig.description,
-  url: siteConfig.site,
+  url: canonicalUrl,
   author: {
     '@type': 'Person',
     name: siteConfig.author
@@ -154,7 +161,7 @@ const structuredData = {
   publisher: {
     '@type': 'Organization',
     name: siteConfig.title,
-    url: siteConfig.site
+    url: siteBaseUrl
   }
 };
 ---

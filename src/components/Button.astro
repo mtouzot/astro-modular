@@ -1,5 +1,8 @@
 
 ---
+import { siteUrl } from '@/utils/siteUrl';
+import { siteConfig } from '@/config';
+
 export interface Props {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
   size?: 'sm' | 'md' | 'lg';
@@ -33,7 +36,7 @@ const sizeClasses = {
   lg: 'px-6 py-3 text-base'
 };
 
-// Variant classes that use your existing design tokens
+// Variant classes
 const variantClasses = {
   primary: 'btn-primary',
   secondary: 'btn-secondary',
@@ -45,14 +48,24 @@ const allClasses = `${baseClasses} ${sizeClasses[size]} ${variantClasses[variant
 
 // Determine if this should be a link or button
 const Element = href ? 'a' : 'button';
+
+// Apply base URL only to links
+const resolvedHref = href ? siteUrl(href) : undefined;
+
+// Security: add noopener for links opening a new tab
+const resolvedRel = target === '_blank'
+  ? [rel, 'noopener', 'noreferrer'].filter(Boolean).join(' ')
+  : rel;
 ---
 
 {Element === 'a' ? (
   <a
-    href={href}
+    href={resolvedHref}
     target={target}
-    rel={rel}
+    rel={resolvedRel}
     class={allClasses}
+    aria-disabled={disabled ? 'true' : undefined}
+    tabindex={disabled ? -1 : undefined}
     {...rest}
   >
     <slot />
@@ -84,7 +97,8 @@ const Element = href ? 'a' : 'button';
     text-decoration: none !important;
   }
 
-  .btn:disabled {
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
     opacity: 0.5;
     cursor: not-allowed;
     pointer-events: none;

@@ -1,5 +1,6 @@
 ---
-import { siteConfig, getThemeDisplayName } from '../config';
+import { siteConfig, getThemeDisplayName } from '@/config';
+import { siteUrl } from '@/utils/siteUrl';
 import Icon from './Icon.astro';
 ---
 
@@ -7,8 +8,32 @@ import Icon from './Icon.astro';
 <script define:vars={{ siteConfig, getThemeDisplayName }}>
   // Make siteConfig available globally for the command palette
   window.siteConfig = siteConfig;
+
   // Make theme display name utility available globally
   window.getThemeDisplayName = getThemeDisplayName;
+
+  // Make siteUrl available globally for the command palette
+  window.siteUrl = (path) => {
+    const base = import.meta.env.BASE_URL.endsWith("/")
+      ? import.meta.env.BASE_URL
+      : `${import.meta.env.BASE_URL}/`;
+
+    if (
+      /^(https?:)?\/\//i.test(path) ||
+      /^(mailto:|tel:|data:|javascript:)/i.test(path) ||
+      path.startsWith("#")
+    ) {
+      return path;
+    }
+
+    const basePath = base.replace(/\/$/, "");
+
+    if (path === basePath || path.startsWith(`${basePath}/`)) {
+      return path;
+    }
+
+    return `${base}${path.replace(/^\/+/, "")}`;
+  };
 </script>
 
 <!-- Command Palette Overlay -->
@@ -134,7 +159,7 @@ import Icon from './Icon.astro';
                       {/* Parent item */}
                       {hasUrl ? (
                         <a 
-                          href={page.url}
+                          href={siteUrl(page.url)}
                           class="w-full flex items-center space-x-3 px-3 py-2 hover:bg-primary-50 dark:hover:bg-primary-800 rounded-lg transition-colors group"
                           target={page.url.startsWith('http') ? '_blank' : undefined}
                         >
@@ -153,7 +178,7 @@ import Icon from './Icon.astro';
                       {/* Children items (indented) */}
                       {page.children.map(child => (
                         <a 
-                          href={child.url || '#'}
+                          href={child.url ? siteUrl(child.url) : '#'}
                           class="w-full flex items-center space-x-3 px-3 py-2 pl-8 hover:bg-primary-50 dark:hover:bg-primary-800 rounded-lg transition-colors group"
                           target={child.url?.startsWith('http') ? '_blank' : undefined}
                         >
@@ -170,7 +195,7 @@ import Icon from './Icon.astro';
                   // Regular navigation item without children
                   return (
                     <a 
-                      href={page.url || '#'}
+                      href={page.url ? siteUrl(page.url) : '#'}
                       class="w-full flex items-center space-x-3 px-3 py-2 hover:bg-primary-50 dark:hover:bg-primary-800 rounded-lg transition-colors group"
                       target={page.url?.startsWith('http') ? '_blank' : undefined}
                     >
@@ -401,7 +426,7 @@ import Icon from './Icon.astro';
         // Load posts if enabled in search config
         if (searchConfig.posts) {
           promises.push(
-            fetch('/api/posts.json').then(response => 
+            fetch((window as any).siteUrl('/api/posts.json')).then(response => 
               response.ok ? response.json() : []
             )
           );
@@ -976,7 +1001,7 @@ import Icon from './Icon.astro';
 
     private createResultItem(item: CommandPaletteItem, index: number): HTMLElement {
       const anchor = document.createElement('a');
-      anchor.href = item.url;
+      anchor.href = (window as any).siteUrl(item.url);
       anchor.dataset.index = index.toString();
       anchor.className = `command-palette-item w-full flex items-start space-x-3 px-3 py-3 hover:bg-primary-50 dark:hover:bg-primary-800 rounded-lg transition-colors group ${index === this.selectedIndex ? 'bg-primary-50 dark:bg-primary-800' : ''}`;
       

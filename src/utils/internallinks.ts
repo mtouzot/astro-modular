@@ -1812,34 +1812,66 @@ export function resolveContentFileUrl(url: string, filePath?: string): string | 
   return `/${collection}/attachments/${imagePath}`;
 }
 
-// Custom remark plugin to handle ALL content images (folder-based AND single-file)
-export function remarkFolderImages() {
+
+// Custom remark plugin to handle ALL content images
+// (folder-based AND single-file), including Astro base paths.
+
+interface RemarkFolderImagesOptions {
+  base?: string;
+}
+
+export function remarkFolderImages(options: RemarkFolderImagesOptions = {}) {
+  const base = (options.base ?? "/").replace(/\/+$/, "");
+
+  function addBase(url: string): string {
+    if (!base || base === "/") return url;
+
+    // Avoid adding the base twice.
+    if (url === base || url.startsWith(`${base}/`)) {
+      return url;
+    }
+
+    return `${base}/${url.replace(/^\/+/, "")}`;
+  }
+
   return function transformer(tree: any, file: any) {
     visit(tree, "image", (node: any) => {
-      // Skip if already absolute or external URL
-      if (!node.url || node.url.startsWith("/") || node.url.startsWith("http")) {
+      if (!node.url) return;
+
+      // Keep external URLs and special protocols unchanged.
+      if (
+        /^(https?:)?\/\//i.test(node.url) ||
+        /^(data:|blob:|mailto:|tel:)/i.test(node.url)
+      ) {
         return;
       }
 
-      // Skip non-image files (audio, video, PDF) - these are handled by remarkObsidianEmbeds
-      const urlLower = node.url.toLowerCase();
-      const nonImageExtensions = ['.mp3', '.wav', '.ogg', '.m4a', '.3gp', '.flac', '.aac', // audio
-                                  '.mp4', '.webm', '.ogv', '.mov', '.mkv', '.avi', // video
-                                  '.pdf']; // PDF
+      // Skip non-image files.
+      const urlLower = node.url.toLowerCase().split(/[?#]/)[0];
+
+      const nonImageExtensions = [
+        ".mp3", ".wav", ".ogg", ".m4a", ".3gp", ".flac", ".aac",
+        ".mp4", ".webm", ".ogv", ".mov", ".mkv", ".avi",
+        ".pdf"
+      ];
+
       if (nonImageExtensions.some(ext => urlLower.endsWith(ext))) {
-        return; // Let remarkObsidianEmbeds handle these
+        return;
       }
 
-      const resolvedUrl = resolveContentFileUrl(node.url, file.path);
-      if (!resolvedUrl) {
-        return; // Not a recognized content type
-      }
+      // Absolute internal paths are already resolved.
+      // Relative paths must first be resolved from the content file.
+      const resolvedUrl = node.url.startsWith("/")
+        ? node.url
+        : resolveContentFileUrl(node.url, file.path);
 
-      // Convert to WebP if applicable (sync-images.js creates WebP versions)
-      node.url = convertToWebP(resolvedUrl);
+      if (!resolvedUrl) return;
 
-      // Also update the hProperties if they exist (for wikilink images)
-      if (node.data && node.data.hProperties) {
+      // Convert to WebP and apply Astro's deployment base.
+      node.url = addBase(convertToWebP(resolvedUrl));
+
+      // Keep generated HTML properties synchronized.
+      if (node.data?.hProperties) {
         node.data.hProperties.src = node.url;
       }
     });

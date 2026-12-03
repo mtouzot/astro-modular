@@ -1,8 +1,9 @@
 ---
 import type { Docs } from '@/types';
 import { siteConfig, getCoverAspectClasses } from '@/config';
-import { generateDocumentationSEO } from '@/utils/seo';
-import { isValidDate } from '@/utils/markdown';
+import { siteUrl } from '@/utils/siteUrl';
+import { getCanonicalUrl, generateDocumentationSEO } from '@/utils/seo';
+import { isValidDate, shouldShowContent, getAdjacentDocs, formatDate } from "@/utils/markdown";
 import { resolveCoverImage } from '@/utils/images';
 import { hasDocCategories } from '@/utils/categories';
 import { getCollection } from 'astro:content';
@@ -12,7 +13,6 @@ import Lightbox from '@/components/Lightbox.astro';
 import ImageWrapper from '@/components/ImageWrapper.astro';
 import DocsSidebar from '@/components/DocsSidebar.astro';
 import Icon from '@/components/Icon.astro';
-import { shouldShowContent, getAdjacentDocs, formatDate } from '@/utils/markdown';
 
 export interface Props {
   documentation: Docs;
@@ -42,7 +42,8 @@ const { render } = await import('astro:content');
 const { Content, headings } = await render(documentation);
 
 // Generate SEO data
-const seoData = generateDocumentationSEO(documentation, Astro.url.href);
+const canonicalUrl = getCanonicalUrl(Astro.url.pathname);
+const seoData = generateDocumentationSEO(documentation, canonicalUrl);
 
 // Generate table of contents from headings using configurable depth
 const maxDepth = siteConfig.tableOfContents.depth;
@@ -62,11 +63,11 @@ const structuredData = {
   '@type': 'TechArticle',
   name: documentation.data.title,
   description: documentation.data.description,
-  url: Astro.url.href,
+  url: canonicalUrl,
   isPartOf: {
     '@type': 'WebSite',
     name: siteConfig.title,
-    url: siteConfig.site
+    url: new URL(siteUrl('/'), Astro.site ?? Astro.url.origin).href
   },
   author: {
     '@type': 'Person',
@@ -93,7 +94,7 @@ const structuredData = {
       <link
         rel="preload"
         as="image"
-        href={cover.url}
+        href={siteUrl(cover.url)}
         fetchpriority="high"
       />
     )}
@@ -192,7 +193,7 @@ const structuredData = {
             {prevDoc && (
               <div class="text-left">
                 <a
-                  href={`/docs/${prevDoc.id}`}
+                  href={siteUrl(`/docs/${prevDoc.id}/`)}
                   class="group block p-4 rounded-lg border border-primary-200 dark:border-primary-700 hover:border-highlight-300 dark:hover:border-highlight-600 transition-all duration-200 hover:shadow-md"
                 >
                   <h3 class="font-semibold text-primary-900 dark:text-primary-50 group-hover:text-highlight-600 dark:group-hover:text-highlight-400 transition-colors">
@@ -208,7 +209,7 @@ const structuredData = {
             {nextDoc && (
               <div class={`text-right ${!prevDoc ? 'md:col-start-2' : ''}`}>
                 <a
-                  href={`/docs/${nextDoc.id}`}
+                  href={siteUrl(`/docs/${nextDoc.id}/`)}
                   class="group block p-4 rounded-lg border border-primary-200 dark:border-primary-700 hover:border-highlight-300 dark:hover:border-highlight-600 transition-all duration-200 hover:shadow-md"
                 >
                   <h3 class="font-semibold text-primary-900 dark:text-primary-50 group-hover:text-highlight-600 dark:group-hover:text-highlight-400 transition-colors">

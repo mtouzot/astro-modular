@@ -1,6 +1,7 @@
 ---
 import type { PaginationInfo } from '@/types';
 import Icon from './Icon.astro';
+import { siteConfig } from '@/config';
 
 export interface Props {
   pagination: PaginationInfo;
@@ -44,11 +45,11 @@ function generatePageNumbers(current: number, total: number) {
 const pageNumbers = generatePageNumbers(currentPage, totalPages);
 
 const prevUrl = hasPrev 
-    ? (currentPage === 2 ? baseUrl : `${baseUrl}/${currentPage - 1}`)
+    ? siteUrl(currentPage === 2 ? baseUrl : `${baseUrl}/${currentPage - 1}`)
     : undefined;
 
   const nextUrl = hasNext 
-    ? `${baseUrl}/${currentPage + 1}`
+    ? siteUrl(`${baseUrl}/${currentPage + 1}`)
     : undefined;
 ---
 
@@ -77,7 +78,7 @@ const prevUrl = hasPrev
       {pageNumbers.map(page => (
         typeof page === 'number' ? (
           <a
-            href={page === 1 ? baseUrl : `${baseUrl}/${page}`}
+            href={siteUrl(page === 1 ? baseUrl : `${baseUrl}/${page}`)}
             class={`inline-flex items-center justify-center w-10 h-10 text-sm font-medium rounded-lg transition-colors ${
               page === currentPage
                 ? 'btn-primary'

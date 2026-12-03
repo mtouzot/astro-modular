@@ -28,11 +28,16 @@ import swup from '@swup/astro';
 import refreshContentOnChange from './src/integrations/refresh-content-on-change.ts';
 import { fileURLToPath } from 'node:url';
 
-// Deployment platform configuration
-const DEPLOYMENT_PLATFORM = process.env.DEPLOYMENT_PLATFORM || 'netlify';
+// GitHub Pages deployment
+const DEPLOYMENT_PLATFORM = 'github-pages';
 
 export default defineConfig({
+
+  // GitHub Pages: repository project site
   site: siteConfig.site,
+  base: '/astro-modular',
+
+  // Astro Modular deployment metadata
   deployment: {
     platform: DEPLOYMENT_PLATFORM
   },
